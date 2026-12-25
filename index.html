@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>MP3-Splitter</title>
+  <meta name="description" content="MP3-Dateien im Browser verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät.">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#21252B" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="src/styles.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z" fill="currentColor"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><path d="M12 2v20M9 7H3v10h6M15 7h6v10h-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M5 3v4a5 5 0 0 0 5 5h2m7-9v4a5 5 0 0 1-5 5h-2m0 0v9m-3.5-3.5L12 21l3.5-3.5"/></symbol>
+    <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12H9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></symbol>
+  </svg>
+
+  <header class="bar">
+    <span class="brand"><img src="icons/icon.svg" alt="" width="28" height="28">MP3-Splitter</span>
+    <button type="button" class="quiet" id="install" hidden>App installieren</button>
+    <button type="button" class="quiet" id="update" hidden>Neue Version laden</button>
+  </header>
+
+  <input type="file" id="file" accept=".mp3,audio/mpeg" class="visually-hidden" tabindex="-1" aria-hidden="true">
+
+  <main>
+    <section id="start" class="start">
+      <h1>MP3 in Teile schneiden</h1>
+      <button type="button" id="choose" class="drop">
+        <canvas id="hero" aria-hidden="true"></canvas>
+        <span class="button-look">MP3 auswählen</span>
+        <span class="drop-hint">oder die Datei hierher ziehen</span>
+      </button>
+      <p id="start-status" class="status" role="status"></p>
+      <p class="promise">Die Datei bleibt auf deinem Gerät. Die Teile behalten die volle Tonqualität, weil nichts neu kodiert wird.</p>
+    </section>
+
+    <section id="editor" class="editor" hidden>
+      <div class="file">
+        <h1 id="file-name"></h1>
+        <p id="file-meta"></p>
+        <button type="button" class="quiet" id="reopen">Andere Datei</button>
+      </div>
+
+      <div class="deck">
+        <div class="wave" id="wave" tabindex="0" role="slider" aria-label="Abspielposition" aria-valuemin="0">
+          <canvas id="wave-canvas"></canvas>
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <canvas class="overview" id="overview" hidden></canvas>
+        <div class="transport">
+          <button type="button" class="round" id="play" aria-label="Abspielen"><svg class="icon"><use href="#i-play"/></svg></button>
+          <output id="time" class="time"></output>
+          <button type="button" id="cut"><svg class="icon"><use href="#i-cut"/></svg>Hier teilen</button>
+          <p id="analysis" class="analysis" role="status"></p>
+          <div class="zoom" role="group" aria-label="Zoom">
+            <button type="button" class="square" id="zoom-out" aria-label="Verkleinern"><svg class="icon"><use href="#i-minus"/></svg></button>
+            <button type="button" id="zoom-all">Alles</button>
+            <button type="button" class="square" id="zoom-in" aria-label="Vergrößern"><svg class="icon"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="columns">
+        <section class="tools" aria-labelledby="tools-title">
+          <h2 id="tools-title">Automatisch teilen</h2>
+          <div class="tabs" role="tablist" aria-labelledby="tools-title">
+            <button type="button" role="tab" id="tab-equal" aria-controls="panel-equal" aria-selected="true">Gleich lang</button>
+            <button type="button" role="tab" id="tab-pauses" aria-controls="panel-pauses" aria-selected="false" tabindex="-1">Pausen</button>
+            <button type="button" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="false" tabindex="-1">Zeitliste</button>
+            <button type="button" role="tab" id="tab-chapters" aria-controls="panel-chapters" aria-selected="false" tabindex="-1" hidden>Kapitel</button>
+          </div>
+
+          <div role="tabpanel" id="panel-equal" aria-labelledby="tab-equal">
+            <form id="form-length" class="inline-form">
+              <label for="length">Länge je Teil (Min:Sek)</label>
+              <input id="length" value="10:00" inputmode="text" autocomplete="off">
+              <button>Teilen</button>
+            </form>
+            <form id="form-count" class="inline-form">
+              <label for="count">Anzahl Teile</label>
+              <input id="count" type="number" min="2" max="999" step="1" value="4" required>
+              <button>Teilen</button>
+            </form>
+          </div>
+
+          <form role="tabpanel" id="panel-pauses" aria-labelledby="tab-pauses" hidden>
+            <div class="field">
+              <label for="threshold">Als Pause gilt, was leiser ist als</label>
+              <output id="threshold-value" for="threshold"></output>
+              <input id="threshold" type="range" min="-60" max="-15" step="1" value="-35">
+            </div>
+            <div class="field-row">
+              <label for="min-pause">Pause mindestens (Sek)</label>
+              <input id="min-pause" value="1,5" inputmode="decimal" autocomplete="off">
+            </div>
+            <div class="field-row">
+              <label for="min-part">Teil mindestens (Min:Sek)</label>
+              <input id="min-part" value="0:30" inputmode="text" autocomplete="off">
+            </div>
+            <p id="pauses-result" class="hint" role="status"></p>
+            <button id="apply-pauses" disabled>An Pausen teilen</button>
+          </form>
+
+          <form role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden>
+            <label for="list">Je Zeile ein Teil: Anfang und Titel, auf Wunsch mit Ende. Auch der Inhalt einer CUE-Datei passt.</label>
+            <textarea id="list" rows="7" spellcheck="false" placeholder="0:00 Begrüßung&#10;3:25 Interview&#10;41:10 - 44:00 Fazit"></textarea>
+            <div class="actions">
+              <button>Liste übernehmen</button>
+              <button type="button" class="quiet" id="open-list">Textdatei öffnen</button>
+            </div>
+            <input type="file" id="list-file" accept=".cue,.txt,text/plain" class="visually-hidden" tabindex="-1" aria-hidden="true">
+            <ul id="list-problems" class="problems"></ul>
+          </form>
+
+          <form role="tabpanel" id="panel-chapters" aria-labelledby="tab-chapters" hidden>
+            <p id="chapters-info" class="hint"></p>
+            <button>Kapitel übernehmen</button>
+          </form>
+        </section>
+
+        <section class="parts" aria-labelledby="parts-title">
+          <div class="parts-head">
+            <h2 id="parts-title"></h2>
+            <button type="button" class="quiet" id="undo" disabled><svg class="icon"><use href="#i-undo"/></svg>Rückgängig</button>
+            <button type="button" class="quiet" id="add"><svg class="icon"><use href="#i-plus"/></svg>Teil hinzufügen</button>
+          </div>
+          <label class="check"><input type="checkbox" id="linked" checked>Grenzen benachbarter Teile gemeinsam verschieben</label>
+          <div class="columns-head" aria-hidden="true"><span>Titel</span><span>Anfang</span><span>Ende</span><span>Länge</span></div>
+          <ol id="parts"></ol>
+          <p id="empty" class="hint" hidden>Noch kein Teil. Füge eines hinzu oder teile automatisch.</p>
+        </section>
+      </div>
+
+      <div class="export">
+        <p id="status" class="status" role="status"></p>
+        <progress id="progress" max="1" value="0" aria-label="Fortschritt" hidden></progress>
+        <button type="button" class="primary" id="export"></button>
+      </div>
+    </section>
+  </main>
+
+  <template id="part-template">
+    <li class="part">
+      <button type="button" class="round play"><svg class="icon"><use href="#i-play"/></svg></button>
+      <span class="number"></span>
+      <input class="name" autocomplete="off" maxlength="200">
+      <input class="start" inputmode="text" autocomplete="off">
+      <input class="end" inputmode="text" autocomplete="off">
+      <span class="length"></span>
+      <div class="part-actions">
+        <button type="button" class="square merge" title="Mit dem nächsten Teil verbinden"><svg class="icon"><use href="#i-merge"/></svg></button>
+        <button type="button" class="square delete" title="Teil entfernen"><svg class="icon"><use href="#i-delete"/></svg></button>
+        <button type="button" class="square download" title="Teil herunterladen"><svg class="icon"><use href="#i-download"/></svg></button>
+      </div>
+      <p class="note" hidden></p>
+    </li>
+  </template>
+  <audio id="audio"></audio>
+  <noscript>Der MP3-Splitter braucht JavaScript.</noscript>
+</body>
+</html>
