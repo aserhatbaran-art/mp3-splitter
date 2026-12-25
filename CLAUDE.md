@@ -1,6 +1,6 @@
 # MP3-Splitter
 
-Zweck: PWA, die MP3-Dateien rein im Browser verlustfrei in Teile schneidet. Kein Server, kein Build, keine Abhängigkeiten.
+Zweck: PWA, die MP3-Dateien rein im Browser verlustfrei in Teile schneidet. Oberfläche auf Deutsch und Türkisch. Kein Server, kein Build, keine Abhängigkeiten.
 
 ## Befehle
 
@@ -18,6 +18,7 @@ Zweck: PWA, die MP3-Dateien rein im Browser verlustfrei in Teile schneidet. Kein
   - `plan.js`: Einteilung in Teile, Zeitliste, CUE, Pausen, Dateinamen
   - `time.js`, `zip.js`, `bytes.js`: Zeitangaben, ZIP, Prüfsummen
 - `src/app.js`: Zustand und Verdrahtung der Oberfläche
+- `src/texts.js`: alle sichtbaren Texte (de, tr); `src/i18n.js`: Sprachwahl, `t()`, `translate()`
 - `src/waveform.js`, `src/tape.js`: Wellenform und Zeichnen; `src/hero.js`: Startbild
 - `src/analysis.js`: Spitzenpegel in 60-Sekunden-Abschnitten; `src/player.js`: Wiedergabe
 - `sw.js`, `src/pwa.js`: Offline-Betrieb und Updates
@@ -26,7 +27,9 @@ Zweck: PWA, die MP3-Dateien rein im Browser verlustfrei in Teile schneidet. Kein
 ## Konventionen
 
 - ES-Module, 2 Leerzeichen, einfache Anführungszeichen, private Felder mit `#`
-- Oberfläche, Kommentare und Testnamen auf Deutsch, Bezeichner auf Englisch
+- Kommentare und Testnamen auf Deutsch, Bezeichner auf Englisch
+- Sichtbare Texte nie direkt in Code oder HTML: Schlüssel in `src/texts.js` für beide Sprachen anlegen, im HTML `data-i18n` bzw. `data-i18n-attr`, im Kern `new UserError('schlüssel', params)`
+- Meldungen als `{ key, params }` weiterreichen, damit sie beim Sprachwechsel neu übersetzt werden
 - Farben nur über die Tokens am Anfang von `src/styles.css` (Farbkonzept `koralle`)
 - Teile sind unveränderliche Objekte `{ id, name, start, end }` in Sekunden; Änderungen laufen über `commit()` in `app.js`, sonst fehlt „Rückgängig“
 

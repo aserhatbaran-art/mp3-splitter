@@ -1,3 +1,4 @@
+import { UserError } from './errors.js';
 import { parseTime } from './time.js';
 
 /*
@@ -10,16 +11,14 @@ export const MIN_LENGTH = 0.05;
 const EPSILON = 0.005;
 const MAX_LINE = 500;
 
-export class PlanError extends Error {}
-
 export function fromCuts(cuts, duration) {
   const edges = [0, ...cuts, duration];
   return edges.slice(1).map((end, i) => ({ name: '', start: edges[i], end }));
 }
 
 export function splitEvery(duration, step) {
-  if (!(step >= 1)) throw new PlanError('Die Länge muss mindestens 1 Sekunde sein.');
-  if (step >= duration) throw new PlanError('Die Länge muss kürzer als die Datei sein.');
+  if (!(step >= 1)) throw new UserError('lengthTooShort');
+  if (step >= duration) throw new UserError('lengthTooLong');
   // Ein Rest unter einer Sekunde wird dem letzten Teil zugeschlagen.
   const count = Math.max(1, Math.ceil((duration - 1) / step));
   assertCount(count);
@@ -27,9 +26,9 @@ export function splitEvery(duration, step) {
 }
 
 export function splitCount(duration, count) {
-  if (!Number.isInteger(count) || count < 2) throw new PlanError('Gib mindestens 2 Teile an.');
+  if (!Number.isInteger(count) || count < 2) throw new UserError('countTooSmall');
   assertCount(count);
-  if (duration / count < 1) throw new PlanError('Die Teile wären kürzer als 1 Sekunde.');
+  if (duration / count < 1) throw new UserError('partsTooShort');
   return fromCuts(Array.from({ length: count - 1 }, (_, i) => ((i + 1) * duration) / count), duration);
 }
 
@@ -59,11 +58,11 @@ const RANGE = new RegExp(String.raw`(?<![\d:])(${STAMP})(?:[\])]?\s*(?:-|–|—
 
 /**
  * Liest eine Titelliste ("0:00 Intro", "1. Intro 0:00 - 3:12") oder den Inhalt einer CUE-Datei.
- * Fehlt ein Ende, gilt der Anfang des nächsten Teils.
+ * Fehlt ein Ende, gilt der Anfang des nächsten Teils. `problems` enthält Textschlüssel mit Parametern.
  */
 export function parseList(text, duration) {
   const { entries, problems } = /^[ \t]*INDEX[ \t]+01[ \t]+\d/im.test(text) ? readCue(text) : readLines(text);
-  if (!entries.length && !problems.length) throw new PlanError('Trage mindestens eine Zeile mit Zeitangabe ein.');
+  if (!entries.length && !problems.length) throw new UserError('listEmpty');
 
   entries.sort((a, b) => a.start - b.start);
   const parts = [];
@@ -71,9 +70,9 @@ export function parseList(text, duration) {
     const next = entries.slice(i + 1).find((e) => e.start > entry.start);
     let end = entry.end ?? next?.start ?? duration;
     if (end > duration && end - duration < 1) end = duration;
-    if (entry.start >= duration) problems.push(`Zeile ${entry.line}: Der Anfang liegt hinter dem Dateiende.`);
-    else if (end > duration) problems.push(`Zeile ${entry.line}: Das Ende liegt hinter dem Dateiende.`);
-    else if (end - entry.start < MIN_LENGTH) problems.push(`Zeile ${entry.line}: Das Ende liegt vor dem Anfang.`);
+    if (entry.start >= duration) problems.push({ key: 'lineStartsLate', params: { line: entry.line } });
+    else if (end > duration) problems.push({ key: 'lineEndsLate', params: { line: entry.line } });
+    else if (end - entry.start < MIN_LENGTH) problems.push({ key: 'lineReversed', params: { line: entry.line } });
     else parts.push({ name: entry.name, start: entry.start, end });
   });
   if (parts.length) assertCount(parts.length);
@@ -87,7 +86,7 @@ function readLines(text) {
     const line = raw.trim();
     if (!line) return;
     if (line.length > MAX_LINE) {
-      problems.push(`Zeile ${index + 1}: zu lang.`);
+      problems.push({ key: 'lineTooLong', params: { line: index + 1 } });
       return;
     }
     const matches = [...line.matchAll(RANGE)];
@@ -97,7 +96,7 @@ function readLines(text) {
     const start = match && parseTime(match[1]);
     const end = match?.[2] === undefined ? undefined : parseTime(match[2]);
     if (!match || start === null || end === null) {
-      problems.push(`Zeile ${index + 1}: keine gültige Zeitangabe.`);
+      problems.push({ key: 'lineWithoutTime', params: { line: index + 1 } });
       return;
     }
     const before = line.slice(0, match.index).replace(/^\s*\d{1,3}\s*[.):–—-]\s*/, '');
@@ -117,7 +116,7 @@ function cleanName(text) {
 
 function readCue(text) {
   if ((text.match(/^[ \t]*FILE\s/gim) ?? []).length > 1) {
-    throw new PlanError('Die CUE-Datei beschreibt mehrere Audiodateien. Nur eine wird unterstützt.');
+    throw new UserError('cueSeveralFiles');
   }
   const entries = [];
   let track = null;
@@ -195,7 +194,7 @@ export function moveEdges(parts, edges, time) {
 export function splitAt(parts, time, preferred) {
   const hits = parts.filter((p) => time - p.start >= MIN_LENGTH && p.end - time >= MIN_LENGTH);
   const target = hits.find((p) => p.id === preferred) ?? hits[0];
-  if (!target) throw new PlanError('An dieser Stelle lässt sich nichts teilen.');
+  if (!target) throw new UserError('cannotSplit');
   assertCount(parts.length + 1);
   return parts.flatMap((p) =>
     p === target ? [{ ...p, end: time }, { name: '', start: time, end: p.end }] : [p],
@@ -222,16 +221,16 @@ export function addPart(parts, duration) {
 }
 
 function assertCount(count) {
-  if (count > MAX_PARTS) throw new PlanError(`Das wären ${count} Teile. Möglich sind höchstens ${MAX_PARTS}.`);
+  if (count > MAX_PARTS) throw new UserError('tooManyParts', { count, max: MAX_PARTS });
 }
 
-/** Dateinamen mit fortlaufender Nummer; dadurch sind sie immer eindeutig. */
-export function fileNames(parts, baseName) {
+/** Dateinamen mit fortlaufender Nummer; dadurch sind sie immer eindeutig. `partWord`: „Teil“ */
+export function fileNames(parts, baseName, partWord) {
   const digits = Math.max(2, String(parts.length).length);
   return parts.map((part, i) => {
     const number = String(i + 1).padStart(digits, '0');
     const name = safeName(part.name);
-    return name ? `${number} ${name}.mp3` : `${safeName(baseName) || 'Audio'} - Teil ${number}.mp3`;
+    return name ? `${number} ${name}.mp3` : `${safeName(baseName) || 'Audio'} - ${partWord} ${number}.mp3`;
   });
 }
 

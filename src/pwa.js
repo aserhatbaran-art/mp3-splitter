@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /** Offline-Betrieb, Installation und Hinweis auf neue Versionen. */
 export function setUpPwa({ installButton, updateButton, hasWork }) {
   let installPrompt = null;
@@ -20,7 +22,7 @@ export function setUpPwa({ installButton, updateButton, hasWork }) {
 
   let reloading = false;
   updateButton.addEventListener('click', async () => {
-    if (hasWork() && !confirm('Neue Version laden? Die geöffnete Datei und die Einteilung werden geschlossen.')) return;
+    if (hasWork() && !confirm(t('confirmUpdate'))) return;
     const registration = await navigator.serviceWorker.getRegistration();
     reloading = true;
     if (registration?.waiting) registration.waiting.postMessage('activate');

@@ -1,4 +1,5 @@
 import { ascii, crc16, forEachChunk, readBytes } from './bytes.js';
+import { UserError } from './errors.js';
 
 /*
  * Verlustfreier MP3-Schnitt.
@@ -28,8 +29,6 @@ const MAX_SIZE = 0xffffffff;
 const GIVE_UP_AFTER = 1 << 20;
 const HARMLESS_TAIL = 4096; // unvollständiger letzter Frame oder unbekannter Tag
 const WINDOW = 1 << 22;
-
-export class Mp3Error extends Error {}
 
 export function parseHeader(b, p) {
   if (b[p] !== 0xff || (b[p + 1] & 0xe0) !== 0xe0) return null;
@@ -66,7 +65,7 @@ const compatible = (a, b) => a.version === b.version && a.sampleRate === b.sampl
 
 /** Sucht alle Frames der Datei. Es wird nichts dekodiert. */
 export async function scanMp3(blob, onProgress = () => {}) {
-  if (blob.size > MAX_SIZE) throw new Mp3Error('Die Datei ist größer als 4 GB.');
+  if (blob.size > MAX_SIZE) throw new UserError('fileTooBig');
 
   let buffer = new Uint8Array(0);
   let base = 0;
@@ -144,7 +143,7 @@ export async function scanMp3(blob, onProgress = () => {}) {
   }
 
   const count = sizes.length;
-  if (!count) throw new Mp3Error('In der Datei wurden keine MP3-Daten gefunden.');
+  if (!count) throw new UserError('noMp3');
 
   const { samples, sampleRate, channels, mpeg1 } = reference;
   const raw = count * samples;
@@ -154,7 +153,7 @@ export async function scanMp3(blob, onProgress = () => {}) {
     skipStart = gapless.delay + DECODER_DELAY;
     rawEnd = Math.min(raw, raw - gapless.padding + DECODER_DELAY);
   }
-  if (rawEnd <= skipStart) throw new Mp3Error('Die Datei enthält keine hörbaren Daten.');
+  if (rawEnd <= skipStart) throw new UserError('noSound');
 
   const duration = (rawEnd - skipStart) / sampleRate;
   const audioBytes = offsets.at(count - 1) + sizes.at(count - 1) - offsets.at(0) - damagedBytes;
@@ -186,7 +185,7 @@ export async function cutMp3(info, start, end, { id3 = null, checksum = false } 
   const { blob, offsets, sizes, samples, sampleRate, count, mpeg1 } = info;
   const s0 = info.skipStart + Math.max(0, Math.round(start * sampleRate));
   const s1 = Math.min(info.rawEnd, info.skipStart + Math.round(end * sampleRate));
-  if (!(s1 > s0)) throw new Mp3Error('Das Teil ist leer.');
+  if (!(s1 > s0)) throw new UserError('partEmpty');
 
   // MPEG 2 hat nur ein Granulat je Frame und braucht deshalb einen Frame mehr zum Einschwingen.
   const first = Math.floor(s0 / samples);
@@ -287,7 +286,7 @@ function buildFrame(template, payload, fill) {
     fill(frame, header);
     return frame;
   }
-  throw new Mp3Error('Dieses MP3-Format wird nicht unterstützt.');
+  throw new UserError('formatUnsupported');
 }
 
 function writeInfoTag(frame, header, tag) {

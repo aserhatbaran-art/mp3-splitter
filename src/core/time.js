@@ -1,14 +1,14 @@
 const CLOCK = /^(?:(?:(\d+):)?(\d+):)?(\d+(?:\.\d+)?)$/;
 const UNITS =
-  /^(?:(\d+)\s*(?:h|std\.?|stunden?))?\s*(?:(\d+)\s*(?:m|min\.?|minuten?))?\s*(?:(\d+(?:\.\d+)?)\s*(?:s|sek\.?|sec\.?|sekunden?))?$/;
+  /^(?:(\d+)\s*(?:h|std\.?|stunden?|sa\.?|saat))?\s*(?:(\d+)\s*(?:m|min\.?|minuten?|dk\.?|dakika))?\s*(?:(\d+(?:\.\d+)?)\s*(?:s|sek\.?|sec\.?|sekunden?|sn\.?|saniye))?$/;
 
 /**
  * Liest eine Zeitangabe in Sekunden.
- * Erlaubt: 1:02:03,5 – 62:03 – 90 – 1h 2m 3s – 1 Std 5 Min
+ * Erlaubt: 1:02:03,5 – 62:03 – 90 – 1h 2m 3s – 1 Std 5 Min – 1 sa 5 dk
  * Liefert null, wenn der Text keine gültige Zeit ist.
  */
 export function parseTime(input) {
-  const text = String(input).trim().toLowerCase().replace(',', '.');
+  const text = String(input).trim().toLowerCase().replaceAll('i\u0307', 'i').replace(',', '.'); // „İ“ wird zu i + Punkt
   if (!text) return null;
 
   const clock = CLOCK.exec(text);

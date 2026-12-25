@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { Mp3Error, cutMp3, scanMp3 } from '../src/core/mp3.js';
+import { cutMp3, scanMp3 } from '../src/core/mp3.js';
 import { decode, encode, hasFfmpeg, toBytes } from './helpers.js';
 
 /** Vergleicht den dekodierten Schnitt Sample für Sample mit dem dekodierten Original. */
@@ -97,6 +97,6 @@ describe('Schnitt gegen ffmpeg', { skip: hasFfmpeg ? false : 'ffmpeg fehlt' }, (
 
 test('Dateien ohne MP3-Daten werden abgelehnt', async () => {
   for (const bytes of [new Uint8Array(0), new Uint8Array(50000), Buffer.from('RIFF....WAVE'.repeat(500))]) {
-    await assert.rejects(scanMp3(new Blob([bytes])), Mp3Error);
+    await assert.rejects(scanMp3(new Blob([bytes])), { key: 'noMp3' });
   }
 });

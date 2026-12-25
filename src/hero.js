@@ -1,9 +1,10 @@
+import { t } from './i18n.js';
 import { drawBars, drawStrip, prepareCanvas, readTheme } from './tape.js';
 
 const PARTS = [
-  { label: '1 Begrüßung', from: 0, to: 0.24 },
-  { label: '2 Interview', from: 0.24, to: 0.78 },
-  { label: '3 Fazit', from: 0.78, to: 1 },
+  { key: 'hero1', from: 0, to: 0.24 },
+  { key: 'hero2', from: 0.24, to: 0.78 },
+  { key: 'hero3', from: 0.78, to: 1 },
 ];
 const GAP = 7;
 const GAP_WIDE = 14;
@@ -29,6 +30,11 @@ export class Hero {
     this.#animate();
   }
 
+  /** Nach einem Sprachwechsel aufrufen. */
+  refresh() {
+    this.#animate();
+  }
+
   #animate() {
     this.#frame ||= requestAnimationFrame(() => {
       this.#frame = 0;
@@ -43,11 +49,11 @@ export class Hero {
     const { ctx, width, height } = prepareCanvas(this.#canvas);
     if (!width) return;
     const theme = readTheme();
-    PARTS.forEach(({ label, from, to }, i) => {
+    PARTS.forEach(({ key, from, to }, i) => {
       const x0 = i ? from * width : -this.#gap;
       const x1 = i < PARTS.length - 1 ? to * width : width + this.#gap;
       const active = i === 1;
-      drawStrip(ctx, theme, { x0, x1, height, active, label, gap: this.#gap, radius: 8 });
+      drawStrip(ctx, theme, { x0, x1, height, active, label: t(key), gap: this.#gap, radius: 8 });
       drawBars(ctx, {
         from: x0 + this.#gap + 8,
         to: x1 - this.#gap - 8,

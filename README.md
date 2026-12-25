@@ -1,10 +1,13 @@
 # MP3-Splitter
 
+Deutsch | [Türkçe](README.tr.md)
+
 Web-App, die MP3-Dateien im Browser in Teile schneidet: <https://aserhatbaran-art.github.io/mp3-splitter/>
 
 - **Privat:** Die Datei verlässt das Gerät nicht. Es gibt keinen Server und kein Tracking.
 - **Verlustfrei:** Die Audiodaten werden kopiert und nicht neu kodiert.
 - **Genau:** Schnitte sitzen in Playern mit Gapless-Unterstützung samplegenau. Andere Player spielen am Anfang eines Teils rund 0,1 Sekunden zusätzlich.
+- **Zweisprachig:** Deutsch und Türkisch, umschaltbar oben rechts. Ohne Auswahl gilt die Sprache des Browsers.
 - **Offline:** Als PWA installierbar, funktioniert danach ohne Internet.
 
 ## Teile festlegen
@@ -29,5 +32,7 @@ python -m http.server 8123   # http://localhost:8123 ohne Offline-Cache, http://
 npm run sw                   # nach jeder Änderung: Version in sw.js erneuern
 npm test
 ```
+
+Texte stehen in beiden Sprachen in `src/texts.js`.
 
 GitHub Pages liefert den Branch `main` aus. Farben: Konzept „Koralle“ aus dem Palettenlabor.

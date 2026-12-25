@@ -1,10 +1,12 @@
 import { BIN_SECONDS, startAnalysis } from './analysis.js';
+import { UserError } from './core/errors.js';
 import { buildId3, readId3 } from './core/id3.js';
-import { Mp3Error, cutMp3, scanMp3 } from './core/mp3.js';
+import { cutMp3, scanMp3 } from './core/mp3.js';
 import * as plan from './core/plan.js';
 import { formatTime, parseTime } from './core/time.js';
-import { ZipError, createZip } from './core/zip.js';
+import { createZip } from './core/zip.js';
 import { Hero } from './hero.js';
+import { LANGUAGES, currentLanguage, formatNumber, formatPercent, setLanguage, t, translate } from './i18n.js';
 import { PartsList } from './parts-list.js';
 import { Player } from './player.js';
 import { setUpPwa } from './pwa.js';
@@ -12,7 +14,6 @@ import { Waveform } from './waveform.js';
 
 const $ = (id) => document.getElementById(id);
 const UNDO_LIMIT = 100;
-const numberFormat = new Intl.NumberFormat('de-DE');
 
 const state = {
   base: '',
@@ -23,7 +24,9 @@ const state = {
   playingPart: null,
   undo: [],
   busy: false,
-  analysis: null, // { peaks, loudest, done, abort }
+  analysis: null, // { peaks, loudest, progress, done, abort }
+  listProblems: [],
+  message: { items: [], isError: false },
 };
 let nextId = 1;
 let drag = null;
@@ -86,7 +89,9 @@ const partsList = new PartsList($('parts'), $('part-template'), {
     const { edges, min, max } = plan.edgeGroup(state.parts, { id, side }, duration(), $('linked').checked);
     // Angezeigte Zeiten sind gerundet; wer die Grenze abtippt, meint die Grenze.
     const allowed = clamp(time, min, max);
-    if (Math.abs(allowed - time) > 0.01) return `Möglich ist ${showTime(min)} bis ${showTime(max)}.`;
+    if (Math.abs(allowed - time) > 0.01) {
+      return { key: 'timeRange', params: { min: showTime(min), max: showTime(max) } };
+    }
     commit(plan.moveEdges(state.parts, edges, allowed));
     return null;
   },
@@ -98,12 +103,13 @@ const partsList = new PartsList($('parts'), $('part-template'), {
 // --- Datei öffnen ---
 
 async function openFile(file) {
-  if (state.busy) return say('Einen Moment, die vorherige Aktion läuft noch.');
-  if (state.undo.length && !confirm('Andere Datei öffnen? Die jetzige Einteilung geht verloren.')) return;
+  if (state.busy) return say({ key: 'busy' });
+  if (state.undo.length && !confirm(t('confirmOpen'))) return;
   state.busy = true;
-  say(`${file.name} wird gelesen …`);
+  const showReading = (part) => say({ key: 'reading', params: { name: file.name, percent: formatPercent(part) } });
+  showReading(0);
   try {
-    const info = await scanMp3(file, (part) => say(`${file.name} wird gelesen … ${percent(part)}`));
+    const info = await scanMp3(file, showReading);
     const id3 = await readId3(file);
     state.analysis?.abort.abort();
     drag = null;
@@ -129,32 +135,45 @@ async function openFile(file) {
 
 function showEditor(fileName) {
   const { info, id3 } = state;
+  const hasChapters = id3.chapters.length > 0;
+  say();
   $('start').hidden = true;
   $('editor').hidden = false;
   document.title = `${fileName} – MP3-Splitter`;
   $('file-name').textContent = fileName;
+  $('wave').setAttribute('aria-valuemax', String(Math.round(info.duration)));
+
+  state.listProblems = [];
+  $('tab-chapters').hidden = !hasChapters;
+  showTab(hasChapters ? 'tab-chapters' : 'tab-equal');
+  renderFile();
+  const warnings = [];
+  if (info.droppedTail) {
+    warnings.push({
+      key: 'droppedTail',
+      params: { time: showTime(info.duration), size: kilobytes(info.droppedTail) },
+    });
+  }
+  if (info.damagedBytes) {
+    warnings.push({ key: 'damaged', params: { size: kilobytes(info.damagedBytes) } });
+  }
+  say(warnings, warnings.length > 0);
+}
+
+function renderFile() {
+  const { info, id3, listProblems } = state;
   $('file-meta').textContent = [
     showTime(info.duration),
     `${info.bitrate} kbit/s${info.vbr ? ' (VBR)' : ''}`,
-    `${numberFormat.format(info.sampleRate / 1000)} kHz`,
+    `${formatNumber(info.sampleRate / 1000)} kHz`,
     info.channels === 1 ? 'mono' : 'stereo',
   ].join(', ');
-  $('wave').setAttribute('aria-valuemax', String(Math.round(info.duration)));
-
-  $('list-problems').replaceChildren();
-  $('tab-chapters').hidden = !id3.chapters.length;
-  $('chapters-info').textContent = `Die Datei enthält ${id3.chapters.length} Kapitelmarken.`;
-  showTab(id3.chapters.length ? 'tab-chapters' : 'tab-equal');
-  const warnings = [];
-  if (info.droppedTail) {
-    warnings.push(
-      `Nur die ersten ${showTime(info.duration)} sind lesbar. Der Rest (${kilobytes(info.droppedTail)}) ist beschädigt oder hat eine andere Abtastrate und fehlt in den Teilen.`,
-    );
-  }
-  if (info.damagedBytes) {
-    warnings.push(`Die Datei hat beschädigte Stellen (${kilobytes(info.damagedBytes)}). Hör die Schnitte dort nach.`);
-  }
-  say(warnings.join(' '), warnings.length > 0);
+  $('chapters-info').textContent = t('chaptersFound', { count: id3.chapters.length });
+  $('list-problems').replaceChildren(
+    ...listProblems.map(({ key, params }) =>
+      Object.assign(document.createElement('li'), { textContent: t(key, params) }),
+    ),
+  );
 }
 
 function beginAnalysis() {
@@ -163,21 +182,27 @@ function beginAnalysis() {
     signal: abort.signal,
     onProgress: (part, loudest) => {
       analysis.loudest = loudest;
+      analysis.progress = part;
       waveform.peaksChanged(loudest);
-      $('analysis').textContent = part < 1 ? `Wellenform ${percent(part)}` : '';
+      renderAnalysis();
     },
   });
-  const analysis = { peaks, loudest: 0, done: false, abort };
+  const analysis = { peaks, loudest: 0, progress: 0, done: false, abort };
   state.analysis = analysis;
   waveform.open(state.info.duration, peaks);
-  $('analysis').textContent = 'Wellenform 0 %';
+  renderAnalysis();
   renderPauses();
   finished.then(({ failed }) => {
     if (abort.signal.aborted) return;
     analysis.done = true;
     renderPauses();
-    if (failed) say('Ein Teil der Wellenform fehlt, weil der Browser ihn nicht lesen konnte. Schneiden geht trotzdem.', true);
+    if (failed) say({ key: 'waveformIncomplete' }, true);
   });
+}
+
+function renderAnalysis() {
+  const { progress } = state.analysis;
+  $('analysis').textContent = progress < 1 ? t('waveformProgress', { percent: formatPercent(progress) }) : '';
 }
 
 // --- Zustand der Teile ---
@@ -192,7 +217,7 @@ function commit(parts, selected = state.selected) {
   if (state.undo.length > UNDO_LIMIT) state.undo.shift();
   state.parts = withIds(parts).sort((a, b) => a.start - b.start || a.end - b.end);
   state.selected = partById(selected) ? selected : null;
-  say('');
+  say();
   renderParts();
 }
 
@@ -200,7 +225,7 @@ function undo() {
   if (!state.undo.length || drag) return;
   state.parts = state.undo.pop();
   if (!partById(state.selected)) state.selected = null;
-  say('');
+  say();
   renderParts();
 }
 
@@ -220,8 +245,7 @@ function cutHere() {
 // --- Anzeige ---
 
 const showTime = (seconds) => formatTime(seconds, { hours: duration() >= 3600 });
-const kilobytes = (bytes) => `${numberFormat.format(Math.ceil(bytes / 1000))} kB`;
-const percent = (part) => `${Math.floor(part * 100)} %`;
+const kilobytes = (bytes) => formatNumber(Math.ceil(bytes / 1000));
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function renderParts() {
@@ -233,11 +257,11 @@ function renderParts() {
     hours: duration() >= 3600,
   });
   waveform.update(parts, selected);
-  $('parts-title').textContent = count === 1 ? '1 Teil' : `${count} Teile`;
+  $('parts-title').textContent = t('parts', { count });
   $('empty').hidden = count > 0;
   $('undo').disabled = !state.undo.length;
   $('export').disabled = !count || state.busy;
-  $('export').textContent = count === 1 ? 'Teil als MP3 herunterladen' : `${count} Teile als ZIP herunterladen`;
+  $('export').textContent = t('export', { count });
 }
 
 let wasPlaying = false;
@@ -250,28 +274,33 @@ function renderPlayer() {
   waveform.setPosition(position, playing);
   if (playing === wasPlaying) return;
   wasPlaying = playing;
-  $('play').querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play');
-  $('play').setAttribute('aria-label', playing ? 'Anhalten' : 'Abspielen');
+  renderPlayButton();
   renderParts();
 }
 
-function say(message, isError = false) {
+function renderPlayButton() {
+  $('play').querySelector('use').setAttribute('href', player.playing ? '#i-pause' : '#i-play');
+  $('play').setAttribute('aria-label', t(player.playing ? 'pause' : 'play'));
+}
+
+/** Zeigt eine oder mehrere Meldungen { key, params }; ohne Angabe wird die Zeile geleert. */
+function say(message = [], isError = false) {
+  state.message = { items: [message].flat(), isError };
+  renderMessage();
+}
+
+function renderMessage() {
+  const { items, isError } = state.message;
   const target = $('editor').hidden ? $('start-status') : $('status');
   target.classList.toggle('error', isError);
-  target.textContent = message;
+  target.textContent = items.map(({ key, params }) => t(key, params)).join(' ');
 }
 
 function fail(error) {
-  const known = [Mp3Error, plan.PlanError, ZipError].some((type) => error instanceof type);
-  if (known) return say(error.message, true);
+  if (error instanceof UserError) return say(error, true);
   console.error(error);
   const unreadable = ['NotReadableError', 'NotFoundError'].includes(error.name);
-  say(
-    unreadable
-      ? 'Die Datei ist nicht mehr lesbar. Wurde sie verschoben oder geändert? Öffne sie erneut.'
-      : `Das hat nicht geklappt: ${error.message}`,
-    true,
-  );
+  say(unreadable ? { key: 'unreadable' } : { key: 'failed', params: { message: error.message } }, true);
 }
 
 /** Führt eine Aktion aus und zeigt Fehler in der Statuszeile. */
@@ -315,21 +344,21 @@ function onSubmit(id, action) {
   });
 }
 
-function timeFrom(id, label) {
+function timeFrom(id) {
   const seconds = parseTime($(id).value);
-  if (seconds === null) throw new plan.PlanError(`${label}: Schreibe die Zeit so: 10:00 oder 1:30:00.`);
+  $(id).setAttribute('aria-invalid', String(seconds === null));
+  if (seconds === null) throw new UserError('timeFormat');
   return seconds;
 }
 
-onSubmit('form-length', () => commit(plan.splitEvery(duration(), timeFrom('length', 'Länge je Teil')), null));
+onSubmit('form-length', () => commit(plan.splitEvery(duration(), timeFrom('length')), null));
 onSubmit('form-count', () => commit(plan.splitCount(duration(), $('count').valueAsNumber), null));
 onSubmit('panel-chapters', () => commit(plan.fromChapters(state.id3.chapters, duration()), null));
 onSubmit('panel-pauses', () => commit(plan.fromCuts(findPauses(), duration()), null));
 onSubmit('panel-list', () => {
   const { parts, problems } = plan.parseList($('list').value, duration());
-  $('list-problems').replaceChildren(
-    ...problems.map((text) => Object.assign(document.createElement('li'), { textContent: text })),
-  );
+  state.listProblems = problems;
+  renderFile();
   if (parts.length) commit(parts, null);
 });
 
@@ -338,26 +367,26 @@ function findPauses() {
   return plan.findPauses(peaks, BIN_SECONDS, duration(), {
     // Bezug ist die lauteste Stelle, damit auch leise Aufnahmen funktionieren.
     thresholdDb: $('threshold').valueAsNumber + 20 * Math.log10(loudest || 1),
-    minPause: timeFrom('min-pause', 'Pause mindestens'),
-    minPart: timeFrom('min-part', 'Teil mindestens'),
+    minPause: timeFrom('min-pause'),
+    minPart: timeFrom('min-part'),
   });
 }
 
 function renderPauses() {
   $('threshold-value').textContent = `${$('threshold').value.replace('-', '−')} dB`;
   let count = 0;
-  let message = 'Verfügbar, sobald die Wellenform fertig ist.';
+  let message = t('pausesWaiting');
   if (state.analysis?.done) {
     try {
       count = findPauses().length;
-      message = count === 1 ? '1 Pause gefunden.' : `${count} Pausen gefunden.`;
+      message = t('pausesFound', { count });
       if (count >= plan.MAX_PARTS) {
         count = 0;
-        message = 'Zu viele Pausen. Erhöhe die Mindestlängen.';
+        message = t('pausesTooMany');
       }
     } catch (error) {
-      if (!(error instanceof plan.PlanError)) throw error;
-      message = error.message;
+      if (!(error instanceof UserError)) throw error;
+      message = t(error.key, error.params);
     }
   }
   $('pauses-result').textContent = message;
@@ -373,7 +402,7 @@ $('list-file').addEventListener('change', (e) => {
 });
 
 async function loadList(file) {
-  if (file.size > 1 << 20) throw new plan.PlanError('Die Textdatei ist zu groß.');
+  if (file.size > 1 << 20) throw new UserError('listFileTooBig');
   const bytes = await file.arrayBuffer();
   let text;
   try {
@@ -391,7 +420,7 @@ async function exportParts(indexes) {
   if (state.busy) return;
   const invalid = partsList.invalidInput;
   if (invalid) {
-    say('Korrigiere zuerst die markierte Zeit.', true);
+    say({ key: 'fixTime' }, true);
     invalid.focus();
     return;
   }
@@ -400,12 +429,12 @@ async function exportParts(indexes) {
   showProgress(0);
   try {
     const { info, id3, parts, base } = state;
-    const names = plan.fileNames(parts, base);
+    const names = plan.fileNames(parts, base, t('part'));
     const files = [];
     for (const [step, index] of indexes.entries()) {
       const part = parts[index];
       const tag = buildId3(id3, {
-        title: part.name || `${id3.title || base} (Teil ${index + 1})`,
+        title: part.name || t('partTitle', { title: id3.title || base, number: index + 1 }),
         track: index + 1,
         total: parts.length,
       });
@@ -419,9 +448,9 @@ async function exportParts(indexes) {
       save(files[0].blob, files[0].name);
     } else {
       const zip = await createZip(files, (part) => showProgress(0.5 + part / 2));
-      save(zip, `${plan.safeName(base) || 'Audio'} (geteilt).zip`);
+      save(zip, t('zipName', { name: plan.safeName(base) || 'Audio' }));
     }
-    say(files.length === 1 ? 'Download gestartet.' : `Download mit ${files.length} Teilen gestartet.`);
+    say({ key: 'downloadStarted', params: { count: files.length } });
   } catch (error) {
     fail(error);
   } finally {
@@ -442,6 +471,29 @@ function save(blob, name) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
 }
+
+// --- Sprache ---
+
+function renderLanguage() {
+  const other = LANGUAGES.find((l) => l !== currentLanguage());
+  document.documentElement.lang = currentLanguage();
+  $('language').lang = other;
+  translate(document);
+  translate($('part-template').content);
+  hero.refresh();
+  renderPlayButton();
+  renderMessage();
+  if (!state.info) return;
+  renderFile();
+  renderAnalysis();
+  renderPauses();
+  renderParts();
+}
+
+$('language').addEventListener('click', () => {
+  setLanguage($('language').lang);
+  renderLanguage();
+});
 
 // --- Knöpfe, Tastatur, Ziehen und Ablegen ---
 
@@ -524,6 +576,7 @@ addEventListener('drop', (e) => {
   else openFile(file);
 });
 
+renderLanguage();
 setUpPwa({
   installButton: $('install'),
   updateButton: $('update'),

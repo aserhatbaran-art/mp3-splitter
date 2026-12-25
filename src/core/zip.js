@@ -1,6 +1,5 @@
 import { crc32, forEachChunk } from './bytes.js';
-
-export class ZipError extends Error {}
+import { UserError } from './errors.js';
 
 const LIMIT = 0xffffffff;
 const UTF8_NAMES = 0x0800;
@@ -10,7 +9,7 @@ const UTF8_NAMES = 0x0800;
  * @param {{name: string, blob: Blob}[]} entries
  */
 export async function createZip(entries, onProgress = () => {}, now = new Date()) {
-  if (entries.length > 0xffff) throw new ZipError('Zu viele Dateien für ein ZIP.');
+  if (entries.length > 0xffff) throw new UserError('zipTooMany');
   const { date, time } = dosDateTime(now);
   const total = entries.reduce((sum, e) => sum + e.blob.size, 0);
   const body = [];
@@ -44,12 +43,12 @@ export async function createZip(entries, onProgress = () => {}, now = new Date()
     body.push(signature(0x04034b50), common.buffer, nameBytes, blob);
     directory.push(signature(0x02014b50, 20), common.buffer, central.buffer, nameBytes);
     offset += 30 + nameBytes.length + blob.size;
-    if (offset > LIMIT) throw new ZipError('Das ZIP würde größer als 4 GB. Lade die Teile einzeln.');
+    if (offset > LIMIT) throw new UserError('zipTooBig');
   }
 
   const directoryBlob = new Blob(directory);
   if (offset + directoryBlob.size > LIMIT) {
-    throw new ZipError('Das ZIP würde größer als 4 GB. Lade die Teile einzeln.');
+    throw new UserError('zipTooBig');
   }
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);

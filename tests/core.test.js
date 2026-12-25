@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { UserError } from '../src/core/errors.js';
 import { buildId3, readId3 } from '../src/core/id3.js';
 import * as plan from '../src/core/plan.js';
 import { formatTime, parseTime } from '../src/core/time.js';
@@ -14,6 +15,7 @@ describe('Zeiten', () => {
   const valid = {
     '1:02:03': 3723, '1:02:03,5': 3723.5, '62:03': 3723, 90: 90, '0:00': 0, ' 12:5 ': 725, '1h 2m 3s': 3723,
     '1 Std 5 Min': 3900, '45 min': 2700, '3,25': 3.25, '100:00:00': 360000,
+    '1 sa 5 dk 3 sn': 3903, '2 SAAT': 7200, '10 DAKİKA': 600,
   };
   for (const [text, seconds] of Object.entries(valid)) {
     test(`"${text}"`, () => assert.equal(parseTime(text), seconds));
@@ -35,9 +37,9 @@ describe('Plan', () => {
     assert.deepEqual(spans(plan.splitEvery(25, 10)), [[0, 10], [10, 20], [20, 25]]);
     assert.deepEqual(spans(plan.splitEvery(20.4, 10)), [[0, 10], [10, 20.4]]);
     assert.deepEqual(spans(plan.splitCount(30, 3)), [[0, 10], [10, 20], [20, 30]]);
-    assert.throws(() => plan.splitEvery(10, 0), plan.PlanError);
-    assert.throws(() => plan.splitEvery(36000, 1), plan.PlanError);
-    assert.throws(() => plan.splitCount(10, 1.5), plan.PlanError);
+    assert.throws(() => plan.splitEvery(10, 0), UserError);
+    assert.throws(() => plan.splitEvery(36000, 1), UserError);
+    assert.throws(() => plan.splitCount(10, 1.5), UserError);
   });
 
   test('Pausen: Mitte schneiden, Rand und Unbekanntes ignorieren', () => {
@@ -63,14 +65,15 @@ describe('Plan', () => {
       { name: '3. Satz', start: 120, end: 240 },
       { name: 'Finale', start: 240, end: 300 },
     ]);
-    assert.deepEqual(problems, ['Zeile 6: keine gültige Zeitangabe.']);
+    assert.deepEqual(problems, [{ key: 'lineWithoutTime', params: { line: 6 } }]);
   });
 
   test('Zeitliste mit Fehlern', () => {
-    assert.equal(plan.parseList('10:00 zu spät', 300).problems.length, 1);
-    assert.equal(plan.parseList('2:00 - 1:00 verdreht', 300).problems.length, 1);
-    assert.equal(plan.parseList('0:00 - 9:00 zu lang', 300).problems.length, 1);
-    assert.throws(() => plan.parseList(' \n ', 300), plan.PlanError);
+    const problem = (text) => plan.parseList(text, 300).problems.map((p) => p.key);
+    assert.deepEqual(problem('10:00 zu spät'), ['lineStartsLate']);
+    assert.deepEqual(problem('2:00 - 1:00 verdreht'), ['lineReversed']);
+    assert.deepEqual(problem('0:00 - 9:00 zu lang'), ['lineEndsLate']);
+    assert.throws(() => plan.parseList(' \n ', 300), UserError);
   });
 
   test('Zeitliste bleibt auch bei bösartigem Text schnell', () => {
@@ -102,15 +105,15 @@ describe('Plan', () => {
     assert.deepEqual(spans(plan.moveEdges(parts, single.edges, 12)), [[0, 10], [12, 20]]);
 
     assert.deepEqual(spans(plan.splitAt(parts, 15)), [[0, 10], [10, 15], [15, 20]]);
-    assert.throws(() => plan.splitAt(parts, 10), plan.PlanError);
-    assert.throws(() => plan.splitAt(parts, 25), plan.PlanError);
+    assert.throws(() => plan.splitAt(parts, 10), UserError);
+    assert.throws(() => plan.splitAt(parts, 25), UserError);
     assert.deepEqual(plan.mergeWithNext(parts, 0), [{ id: 1, name: 'A', start: 0, end: 20 }]);
     assert.deepEqual(plan.addPart(parts, 30).at(-1), { name: '', start: 20, end: 30 });
     assert.deepEqual(plan.addPart(parts, 20).at(-1), { name: '', start: 0, end: 20 });
   });
 
   test('Dateinamen', () => {
-    const names = plan.fileNames([{ name: 'AC/DC: Live?' }, { name: '../..' }, { name: '' }], 'Mix.');
+    const names = plan.fileNames([{ name: 'AC/DC: Live?' }, { name: '../..' }, { name: '' }], 'Mix.', 'Teil');
     assert.deepEqual(names, ['01 AC DC Live.mp3', 'Mix - Teil 02.mp3', 'Mix - Teil 03.mp3']);
     assert.equal(plan.safeName('語'.repeat(200)), '語'.repeat(66));
   });

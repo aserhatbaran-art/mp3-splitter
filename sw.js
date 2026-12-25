@@ -1,6 +1,6 @@
 // Der Block zwischen den Markierungen wird von `npm run sw` erzeugt.
 // <erzeugt>
-const VERSION = '09c62fd6b549';
+const VERSION = 'ec0df36ec855';
 const ASSETS = [
   './',
   'index.html',
@@ -13,17 +13,20 @@ const ASSETS = [
   'src/analysis.js',
   'src/app.js',
   'src/core/bytes.js',
+  'src/core/errors.js',
   'src/core/id3.js',
   'src/core/mp3.js',
   'src/core/plan.js',
   'src/core/time.js',
   'src/core/zip.js',
   'src/hero.js',
+  'src/i18n.js',
   'src/parts-list.js',
   'src/player.js',
   'src/pwa.js',
   'src/styles.css',
   'src/tape.js',
+  'src/texts.js',
   'src/waveform.js',
 ];
 // </erzeugt>

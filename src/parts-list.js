@@ -1,5 +1,6 @@
 import { findOverlaps } from './core/plan.js';
 import { formatTime, parseTime } from './core/time.js';
+import { currentLanguage, t, translate } from './i18n.js';
 
 /**
  * Bearbeitbare Tabelle der Teile. Jede Zeile gehört fest zu einem Teil: So bleibt der Fokus erhalten,
@@ -12,7 +13,7 @@ export class PartsList {
   #rows = new Map(); // Teil-ID → Zeile
   #hours = false;
 
-  /** @param on Rückrufe: select(id), play(id), rename(id, name), move(id, side, sekunden) → Fehlertext | null,
+  /** @param on Rückrufe: select(id), play(id), rename(id, name), move(id, side, sekunden) → { key, params } | null,
    *  merge(index), remove(id), download(index) */
   constructor(list, template, on) {
     this.#list = list;
@@ -69,7 +70,8 @@ export class PartsList {
       remove: find('.delete'),
       download: find('.download'),
       note: find('.note'),
-      errors: { start: '', end: '' },
+      errors: { start: null, end: null }, // { key, params }
+      overlapping: [],
     };
 
     root.addEventListener('focusin', () => this.#on.select(row.part.id));
@@ -83,7 +85,7 @@ export class PartsList {
       input.addEventListener('change', () => this.#commitTime(row, side));
       input.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        this.#setError(row, side, '');
+        this.#setError(row, side, null);
         input.value = this.#format(row.part[side]);
       });
     }
@@ -93,29 +95,30 @@ export class PartsList {
   #commitTime(row, side) {
     const input = row[side];
     if (input.value === this.#format(row.part[side])) {
-      this.#setError(row, side, '');
+      this.#setError(row, side, null);
       return;
     }
     const seconds = parseTime(input.value);
     if (seconds === null) {
-      this.#setError(row, side, 'Schreibe die Zeit so: 1:02:03 oder 2:03,5.');
+      this.#setError(row, side, { key: 'timeFormat' });
       return;
     }
-    this.#setError(row, side, '');
+    this.#setError(row, side, null);
     const error = this.#on.move(row.part.id, side, seconds);
     if (error) this.#setError(row, side, error);
   }
 
-  #setError(row, side, message) {
-    row.errors[side] = message;
-    row[side].setAttribute('aria-invalid', String(Boolean(message)));
-    this.#showNote(row, row.overlapNote);
+  #setError(row, side, error) {
+    row.errors[side] = error;
+    row[side].setAttribute('aria-invalid', String(Boolean(error)));
+    this.#showNote(row);
   }
 
-  #showNote(row, overlapNote = '') {
-    row.overlapNote = overlapNote;
-    const error = row.errors.start || row.errors.end;
-    row.note.textContent = error || overlapNote;
+  #showNote(row) {
+    const error = row.errors.start ?? row.errors.end;
+    const overlap = row.overlapping.length ? { key: 'overlaps', params: { numbers: row.overlapping.join(', ') } } : null;
+    const note = error ?? overlap;
+    row.note.textContent = note ? t(note.key, note.params) : '';
     row.note.classList.toggle('error', Boolean(error));
     row.note.hidden = !row.note.textContent;
   }
@@ -123,33 +126,34 @@ export class PartsList {
   #fillRow(row, part, index, { selected, playing, last, overlapping }) {
     const isNew = !row.part;
     const number = index + 1;
-    if (isNew || row.index !== index) {
+    if (row.language !== currentLanguage()) translate(row.root);
+    if (row.language !== currentLanguage() || row.index !== index) {
       row.number.textContent = number;
-      row.name.placeholder = `Teil ${number}`;
-      row.name.setAttribute('aria-label', `Titel von Teil ${number}`);
-      row.start.setAttribute('aria-label', `Anfang von Teil ${number}`);
-      row.end.setAttribute('aria-label', `Ende von Teil ${number}`);
-      row.merge.setAttribute('aria-label', `Teil ${number} mit dem nächsten verbinden`);
-      row.remove.setAttribute('aria-label', `Teil ${number} entfernen`);
-      row.download.setAttribute('aria-label', `Teil ${number} herunterladen`);
+      row.name.placeholder = t('partNumber', { number });
+      const labels = {
+        name: 'titleOf', start: 'startOf', end: 'endOf', merge: 'mergePart', remove: 'deletePart', download: 'downloadPart',
+      };
+      for (const [field, key] of Object.entries(labels)) row[field].setAttribute('aria-label', t(key, { number }));
     }
     if (isNew || row.part.name !== part.name) row.name.value = part.name;
     for (const side of ['start', 'end']) {
       if (!isNew && row.part[side] === part[side] && row.hours === this.#hours) continue;
       row[side].value = this.#format(part[side]);
-      row.errors[side] = '';
+      row.errors[side] = null;
       row[side].setAttribute('aria-invalid', 'false');
     }
     row.part = part;
     row.index = index;
     row.hours = this.#hours;
+    row.language = currentLanguage();
+    row.overlapping = overlapping;
 
     row.length.textContent = this.#format(part.end - part.start);
     row.merge.disabled = last;
     row.root.classList.toggle('selected', selected);
     row.playIcon.setAttribute('href', playing ? '#i-pause' : '#i-play');
-    row.play.setAttribute('aria-label', playing ? 'Anhalten' : `Teil ${number} abspielen`);
-    this.#showNote(row, overlapping.length ? `Überschneidet sich mit Teil ${overlapping.join(', ')}.` : '');
+    row.play.setAttribute('aria-label', playing ? t('pause') : t('playPart', { number }));
+    this.#showNote(row);
   }
 
   #format(seconds) {
