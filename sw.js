@@ -1,6 +1,6 @@
 // Der Block zwischen den Markierungen wird von `npm run sw` erzeugt.
 // <erzeugt>
-const VERSION = 'ec0df36ec855';
+const VERSION = 'f2a33c80ee44';
 const ASSETS = [
   './',
   'index.html',
@@ -12,11 +12,14 @@ const ASSETS = [
   'icons/icon.svg',
   'src/analysis.js',
   'src/app.js',
+  'src/convert-view.js',
   'src/core/bytes.js',
+  'src/core/convert.js',
   'src/core/errors.js',
   'src/core/id3.js',
   'src/core/mp3.js',
   'src/core/plan.js',
+  'src/core/resample.js',
   'src/core/time.js',
   'src/core/zip.js',
   'src/hero.js',
@@ -28,6 +31,9 @@ const ASSETS = [
   'src/tape.js',
   'src/texts.js',
   'src/waveform.js',
+  'vendor/mediabunny/mediabunny-mp3-encoder.min.mjs',
+  'vendor/mediabunny/mediabunny-mp3-encoder.worker.js',
+  'vendor/mediabunny/mediabunny.min.mjs',
 ];
 // </erzeugt>
 

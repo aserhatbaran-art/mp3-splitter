@@ -2,7 +2,7 @@
   "name": "mp3-splitter",
   "version": "1.0.0",
   "private": true,
-  "description": "PWA, die MP3-Dateien verlustfrei im Browser in Teile schneidet",
+  "description": "PWA, die Audio im Browser in MP3 umwandelt und MP3-Dateien verlustfrei in Teile schneidet",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {

@@ -1,20 +1,46 @@
 /* Alle sichtbaren Texte. tests/i18n.test.js prüft, dass beide Sprachen vollständig sind. */
 export const texts = {
   de: {
-    description: 'MP3-Dateien im Browser verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät.',
+    description:
+      'Audio im Browser in MP3 umwandeln und MP3-Dateien verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät.',
     otherLanguage: 'Türkçe',
     install: 'App installieren',
     update: 'Neue Version laden',
     confirmUpdate: 'Neue Version laden? Die geöffnete Datei und die Einteilung werden geschlossen.',
 
-    startTitle: 'MP3 in Teile schneiden',
-    choose: 'MP3 auswählen',
+    startTitle: 'In MP3 umwandeln, in Teile schneiden',
+    choose: 'Audiodatei auswählen',
     dropHint: 'oder die Datei hierher ziehen',
     promise:
-      'Die Datei bleibt auf deinem Gerät. Die Teile behalten die volle Tonqualität, weil nichts neu kodiert wird.',
+      'Die Datei bleibt auf deinem Gerät. MP3-Dateien schneidet die App ohne Qualitätsverlust. M4A, WAV, FLAC, OGG und Opus wandelt sie zuerst in MP3 um.',
     hero1: '1 Begrüßung',
     hero2: '2 Interview',
     hero3: '3 Fazit',
+
+    convertTitle: 'In MP3 umwandeln',
+    bitrate: 'Bitrate',
+    bitrate320: '320 kbit/s (höchste Qualität)',
+    bitrate256: '256 kbit/s',
+    bitrate192: '192 kbit/s (kleinere Datei)',
+    bitrate128: '128 kbit/s (für Sprache)',
+    convertSize: 'Ergibt etwa {size} MB, das Original hat {original} MB.',
+    convertNote:
+      'MP3 lässt beim Umwandeln immer etwas weg. Bei 320 kbit/s ist in der Regel kein Unterschied zum Original zu hören.',
+    convertStart: 'Umwandeln',
+    cancel: 'Abbrechen',
+    convertDone: 'Fertig. Die MP3-Datei hat {size} MB.',
+    convertCanceled: 'Umwandlung abgebrochen.',
+    convertDownload: 'MP3 herunterladen',
+    convertSplit: 'In Teile schneiden',
+    convertUnsupported:
+      'Dieses Format wird nicht unterstützt. Möglich sind MP3, M4A mit AAC, WAV, FLAC, OGG und Opus.',
+    convertUndecodable:
+      'Dein Browser kann {codec} nicht umwandeln. Öffne die App in einem aktuellen Chrome oder Edge.',
+    convertNoAudio: 'Die Datei enthält keinen Ton.',
+    convertRate: 'Eine Abtastrate von {rate} Hz wird nicht unterstützt.',
+    confirmDiscard: 'Andere Datei öffnen? Die umgewandelte MP3-Datei ist noch nicht heruntergeladen und geht verloren.',
+    credits: 'Umwandlung mit Mediabunny und LAME: Lizenzen',
+    convertChannels: 'Ton mit {channels} Kanälen wird nicht unterstützt. Möglich sind Mono, Stereo und 5.1.',
 
     otherFile: 'Andere Datei',
     confirmOpen: 'Andere Datei öffnen? Die jetzige Einteilung geht verloren.',
@@ -117,19 +143,44 @@ export const texts = {
   },
 
   tr: {
-    description: 'MP3 dosyalarını tarayıcıda kalite kaybı olmadan parçalara böl. Dosya cihazında kalır.',
+    description:
+      'Ses dosyalarını tarayıcıda MP3’e dönüştür, MP3 dosyalarını kalite kaybı olmadan parçalara böl. Dosya cihazında kalır.',
     otherLanguage: 'Deutsch',
     install: 'Uygulamayı yükle',
     update: 'Yeni sürümü yükle',
     confirmUpdate: 'Yeni sürüm yüklensin mi? Açık dosya kapanır ve parça ayarların kaybolur.',
 
-    startTitle: 'MP3’ü parçalara böl',
-    choose: 'MP3 seç',
+    startTitle: 'MP3’e dönüştür, parçalara böl',
+    choose: 'Ses dosyası seç',
     dropHint: 'veya dosyayı buraya sürükle',
-    promise: 'Dosya cihazında kalır. Ses yeniden kodlanmadığı için parçalar tam ses kalitesini korur.',
+    promise:
+      'Dosya cihazında kalır. MP3 dosyaları kalite kaybı olmadan kesilir. M4A, WAV, FLAC, OGG ve Opus dosyaları önce MP3’e dönüştürülür.',
     hero1: '1 Açılış',
     hero2: '2 Söyleşi',
     hero3: '3 Kapanış',
+
+    convertTitle: 'MP3’e dönüştür',
+    bitrate: 'Bit hızı',
+    bitrate320: '320 kbit/s (en yüksek kalite)',
+    bitrate256: '256 kbit/s',
+    bitrate192: '192 kbit/s (daha küçük dosya)',
+    bitrate128: '128 kbit/s (konuşma için)',
+    convertSize: 'Yaklaşık {size} MB olur, özgün dosya {original} MB.',
+    convertNote:
+      'MP3’e dönüştürürken sesin bir kısmı her zaman kaybolur. 320 kbit/s ile özgün dosyadan farkı genellikle duyulmaz.',
+    convertStart: 'Dönüştür',
+    cancel: 'İptal et',
+    convertDone: 'Tamamlandı. MP3 dosyası {size} MB.',
+    convertCanceled: 'Dönüştürme iptal edildi.',
+    convertDownload: 'MP3’ü indir',
+    convertSplit: 'Parçalara böl',
+    convertUnsupported: 'Bu biçim desteklenmiyor. MP3, AAC içeren M4A, WAV, FLAC, OGG ve Opus açılabilir.',
+    convertUndecodable: 'Tarayıcın {codec} biçimini dönüştüremiyor. Uygulamayı güncel bir Chrome veya Edge ile aç.',
+    convertNoAudio: 'Dosyada ses yok.',
+    convertRate: '{rate} Hz örnekleme hızı desteklenmiyor.',
+    confirmDiscard: 'Başka bir dosya açılsın mı? Dönüştürülen MP3 dosyası henüz indirilmedi ve kaybolur.',
+    credits: 'Dönüştürme: Mediabunny ve LAME, lisanslar',
+    convertChannels: '{channels} kanallı ses desteklenmiyor. Mono, stereo ve 5.1 açılabilir.',
 
     otherFile: 'Başka dosya',
     confirmOpen: 'Başka bir dosya açılsın mı? Mevcut parça ayarların kaybolur.',

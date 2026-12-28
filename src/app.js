@@ -1,4 +1,6 @@
 import { BIN_SECONDS, startAnalysis } from './analysis.js';
+import { ConvertView } from './convert-view.js';
+import { openAudio } from './core/convert.js';
 import { UserError } from './core/errors.js';
 import { buildId3, readId3 } from './core/id3.js';
 import { cutMp3, scanMp3 } from './core/mp3.js';
@@ -99,32 +101,47 @@ const partsList = new PartsList($('parts'), $('part-template'), {
   remove: (id) => commit(state.parts.filter((p) => p.id !== id)),
   download: (index) => exportParts([index]),
 });
+const convertView = new ConvertView($('convert'), {
+  isBusy: () => state.busy,
+  setBusy: (busy) => {
+    state.busy = busy;
+  },
+  say,
+  fail,
+  save,
+  split: (file) => openFile(file, { discardResult: true }),
+});
+
+// --- Ansichten ---
+
+const VIEWS = { start: 'start-status', convert: 'convert-status', editor: 'status' };
+const currentView = () => Object.keys(VIEWS).find((id) => !$(id).hidden);
+
+function showView(id, fileName) {
+  for (const view of Object.keys(VIEWS)) $(view).hidden = view !== id;
+  document.title = `${fileName} – MP3-Splitter`;
+  say();
+  // Sonst ginge der Tastaturfokus mit dem ausgeblendeten Knopf verloren.
+  $(id).querySelector('h1').focus();
+}
 
 // --- Datei öffnen ---
 
-async function openFile(file) {
+async function openFile(file, { discardResult = false } = {}) {
   if (state.busy) return say({ key: 'busy' });
   if (state.undo.length && !confirm(t('confirmOpen'))) return;
+  if (!discardResult && convertView.hasUnsavedResult && !confirm(t('confirmDiscard'))) return;
   state.busy = true;
   const showReading = (part) => say({ key: 'reading', params: { name: file.name, percent: formatPercent(part) } });
   showReading(0);
   try {
-    const info = await scanMp3(file, showReading);
-    const id3 = await readId3(file);
-    state.analysis?.abort.abort();
-    drag = null;
-    Object.assign(state, {
-      info,
-      id3,
-      base: file.name.replace(/\.mp3$/i, ''),
-      parts: withIds(plan.fromCuts([], info.duration)),
-      selected: null,
-      playingPart: null,
-      undo: [],
-    });
-    showEditor(file.name);
-    player.open(info);
-    beginAnalysis();
+    const audio = isMp3Name(file) ? null : await openAudio(file);
+    if (audio && !audio.isMp3) {
+      openConverter(file, audio);
+    } else {
+      audio?.input.dispose();
+      await openMp3(file, showReading);
+    }
   } catch (error) {
     fail(error);
   } finally {
@@ -133,14 +150,42 @@ async function openFile(file) {
   }
 }
 
+const isMp3Name = ({ name, type }) => /\.mp3$/i.test(name) || type === 'audio/mpeg';
+
+function openConverter(file, audio) {
+  closeEditor();
+  convertView.open(file, audio);
+  showView('convert', file.name);
+}
+
+async function openMp3(file, onProgress) {
+  const info = await scanMp3(file, onProgress);
+  const id3 = await readId3(file);
+  closeEditor();
+  convertView.close();
+  Object.assign(state, {
+    info,
+    id3,
+    base: file.name.replace(/\.[^.]+$/, ''),
+    parts: withIds(plan.fromCuts([], info.duration)),
+  });
+  showEditor(file.name);
+  player.open(info);
+  beginAnalysis();
+}
+
+function closeEditor() {
+  state.analysis?.abort.abort();
+  player.pause();
+  drag = null;
+  Object.assign(state, { info: null, id3: null, parts: [], selected: null, playingPart: null, undo: [] });
+}
+
 function showEditor(fileName) {
   const { info, id3 } = state;
   const hasChapters = id3.chapters.length > 0;
-  say();
-  $('start').hidden = true;
-  $('editor').hidden = false;
-  document.title = `${fileName} – MP3-Splitter`;
   $('file-name').textContent = fileName;
+  showView('editor', fileName);
   $('wave').setAttribute('aria-valuemax', String(Math.round(info.duration)));
 
   state.listProblems = [];
@@ -291,7 +336,7 @@ function say(message = [], isError = false) {
 
 function renderMessage() {
   const { items, isError } = state.message;
-  const target = $('editor').hidden ? $('start-status') : $('status');
+  const target = $(VIEWS[currentView()]);
   target.classList.toggle('error', isError);
   target.textContent = items.map(({ key, params }) => t(key, params)).join(' ');
 }
@@ -483,6 +528,7 @@ function renderLanguage() {
   hero.refresh();
   renderPlayButton();
   renderMessage();
+  convertView.render();
   if (!state.info) return;
   renderFile();
   renderAnalysis();
@@ -500,6 +546,7 @@ $('language').addEventListener('click', () => {
 const pickFile = () => $('file').click();
 $('choose').addEventListener('click', pickFile);
 $('reopen').addEventListener('click', pickFile);
+$('convert-reopen').addEventListener('click', pickFile);
 $('file').addEventListener('change', (e) => {
   const [file] = e.target.files;
   e.target.value = '';
@@ -580,5 +627,5 @@ renderLanguage();
 setUpPwa({
   installButton: $('install'),
   updateButton: $('update'),
-  hasWork: () => state.busy || state.undo.length > 0,
+  hasWork: () => state.busy || state.undo.length > 0 || convertView.hasUnsavedResult,
 });

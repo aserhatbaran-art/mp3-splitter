@@ -62,8 +62,10 @@ body {
 }
 
 h1, h2 { margin: 0; color: var(--ueberschrift); font-weight: 600; line-height: 1.15; text-wrap: balance; }
+h1:focus { outline: none; } /* nur per Skript fokussiert, für Screenreader */
 h2 { font-size: 1.25rem; }
 p { margin: 0; }
+a { color: var(--akzent-text); }
 
 .visually-hidden {
   position: absolute;
@@ -121,7 +123,7 @@ button:disabled { opacity: .45; cursor: default; }
   color: var(--hintergrund);
 }
 
-input:not([type="checkbox"], [type="range"], [type="file"]), textarea {
+input:not([type="checkbox"], [type="range"], [type="file"]), textarea, select {
   width: 100%;
   min-height: 2.75rem;
   padding: .5rem .25rem;
@@ -132,6 +134,8 @@ input:not([type="checkbox"], [type="range"], [type="file"]), textarea {
   color: var(--ueberschrift);
   font: inherit;
 }
+select option { background: var(--hintergrund); color: var(--ueberschrift); }
+select:disabled { opacity: .45; }
 textarea { padding: .5rem; border: 1px solid var(--text); border-radius: var(--radius); resize: vertical; }
 ::placeholder { color: var(--text); opacity: 1; }
 input[aria-invalid="true"] { border-bottom: 3px solid var(--akzent-text) !important; }
@@ -188,9 +192,16 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; }
 
 @media (hover: none) { .drop-hint { display: none; } }
 
-/* --- Editor --- */
+/* --- Editor und Umwandlung --- */
 
-.editor { flex: 1; display: flex; flex-direction: column; --pad: clamp(1rem, 4vw, 2.5rem); }
+.editor, .convert { flex: 1; display: flex; flex-direction: column; --pad: clamp(1rem, 4vw, 2.5rem); }
+
+.convert-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 38rem; padding: 1.25rem var(--pad) 2rem; }
+.convert-form .field-row { grid-template-columns: auto minmax(0, 1fr); }
+.convert-form .primary { min-height: 3rem; padding-inline: 1.5rem; }
+.running { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; }
+.running progress { flex: 1; width: 4rem; min-width: 0; }
+#convert-percent { min-width: 3rem; color: var(--ueberschrift); font-weight: 600; text-align: right; }
 
 .file { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; padding: .5rem var(--pad) 1rem; }
 .file h1 { font-size: 1.5rem; overflow-wrap: anywhere; }

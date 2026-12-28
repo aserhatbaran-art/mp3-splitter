@@ -2,13 +2,21 @@
 
 Deutsch | [Türkçe](README.tr.md)
 
-Web-App, die MP3-Dateien im Browser in Teile schneidet: <https://aserhatbaran-art.github.io/mp3-splitter/>
+Web-App, die MP3-Dateien im Browser in Teile schneidet und andere Audiodateien in MP3 umwandelt: <https://aserhatbaran-art.github.io/mp3-splitter/>
 
 - **Privat:** Die Datei verlässt das Gerät nicht. Es gibt keinen Server und kein Tracking.
-- **Verlustfrei:** Die Audiodaten werden kopiert und nicht neu kodiert.
+- **Verlustfrei geschnitten:** Die Audiodaten einer MP3-Datei werden kopiert und nicht neu kodiert.
 - **Genau:** Schnitte sitzen in Playern mit Gapless-Unterstützung samplegenau. Andere Player spielen am Anfang eines Teils rund 0,1 Sekunden zusätzlich.
 - **Zweisprachig:** Deutsch und Türkisch, umschaltbar oben rechts. Ohne Auswahl gilt die Sprache des Browsers.
 - **Offline:** Als PWA installierbar, funktioniert danach ohne Internet.
+
+## In MP3 umwandeln
+
+Öffne eine andere Audiodatei, wähle die Bitrate (320, 256, 192 oder 128 kbit/s) und lade die MP3-Datei herunter oder schneide sie gleich in Teile. Titel, Interpret, Album und Cover werden übernommen, Kapitelmarken nicht.
+
+- **Formate:** M4A/M4B mit AAC, WAV, FLAC, OGG, Opus, WebM. Nicht möglich sind Apple Lossless (ALAC), WMA, AIFF und kopiergeschützte Dateien.
+- **Qualität:** MP3 ist immer verlustbehaftet. Bei 320 kbit/s ist in der Regel kein Unterschied zum Original zu hören. Aus einer kleinen Datei wird durch eine höhere Bitrate keine bessere.
+- **Browser:** Außer bei WAV dekodiert der Browser die Datei (WebCodecs). Welche Formate er kann, hängt vom Browser ab; am meisten können Chrome und Edge.
 
 ## Teile festlegen
 
@@ -25,7 +33,9 @@ Titel und Tracknummer werden je Teil gesetzt. Interpret, Album und Cover kommen 
 
 ## Entwicklung
 
-Kein Build, keine Abhängigkeiten. Nötig sind Node ab 22 und für die Schnitt-Tests ffmpeg.
+Kein Build, keine Installation. Nötig sind Node ab 22 und für die Tests mit Audiodateien ffmpeg.
+
+Einziger fremder Code ist [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0) mit dem Encoder [LAME](https://lame.sourceforge.io) (LGPL) in `vendor/mediabunny/`. Er wird erst beim Umwandeln geladen.
 
 ```sh
 python -m http.server 8123   # http://localhost:8123 ohne Offline-Cache, http://127.0.0.1:8123 mit

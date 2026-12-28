@@ -11,7 +11,7 @@ test('sw.js ist aktuell (sonst: npm run sw)', () => {
 
 test('Manifest und HTML verweisen nur auf vorhandene Dateien', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
-  const links = [...read('index.html').matchAll(/(?:href|src)="([^"#]+)"/g)].map((m) => m[1]);
+  const links = [...read('index.html').matchAll(/(?:href|src)="(?!https:)([^"#]+)"/g)].map((m) => m[1]);
   for (const path of [...manifest.icons.map((i) => i.src), ...links]) {
     assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), path);
   }

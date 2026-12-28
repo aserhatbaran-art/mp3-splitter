@@ -12,9 +12,9 @@ export function currentServiceWorker() {
 }
 
 export function expectedServiceWorker() {
-  const files = ['src', 'icons'].flatMap((dir) =>
+  const files = ['src', 'icons', 'vendor'].flatMap((dir) =>
     readdirSync(new URL(dir, root), { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
+      .filter((entry) => entry.isFile() && (dir !== 'vendor' || /\.m?js$/.test(entry.name)))
       .map((entry) => `${entry.parentPath}/${entry.name}`.replaceAll('\\', '/'))
       .map((path) => path.slice(fileURLToPath(root).length)),
   );

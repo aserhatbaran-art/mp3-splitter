@@ -2,7 +2,7 @@
   "id": "./",
   "name": "MP3-Splitter",
   "short_name": "MP3-Splitter",
-  "description": "MP3-Dateien verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät. MP3 dosyalarını kalite kaybı olmadan parçalara böl.",
+  "description": "Audio in MP3 umwandeln, MP3-Dateien verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät. Ses dosyalarını MP3’e dönüştür, MP3 dosyalarını kalite kaybı olmadan parçalara böl.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

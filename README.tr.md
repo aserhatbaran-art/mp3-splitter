@@ -2,13 +2,21 @@
 
 [Deutsch](README.md) | Türkçe
 
-MP3 dosyalarını tarayıcıda parçalara bölen web uygulaması: <https://aserhatbaran-art.github.io/mp3-splitter/>
+MP3 dosyalarını tarayıcıda parçalara bölen ve diğer ses dosyalarını MP3’e dönüştüren web uygulaması: <https://aserhatbaran-art.github.io/mp3-splitter/>
 
 - **Gizlilik:** Dosya cihazından çıkmaz. Sunucu ve izleme yoktur.
-- **Kayıpsız:** Ses verileri kopyalanır, yeniden kodlanmaz.
+- **Kayıpsız kesim:** MP3 dosyasındaki ses verileri kopyalanır, yeniden kodlanmaz.
 - **Hassas:** Kesintisiz oynatmayı (gapless) destekleyen oynatıcılarda kesimler örnek düzeyinde doğrudur. Diğer oynatıcılar parçanın başında yaklaşık 0,1 saniye fazladan çalar.
 - **İki dilli:** Almanca ve Türkçe. Dil sağ üstten değiştirilir; seçim yapılmazsa tarayıcının dili kullanılır.
 - **Çevrimdışı:** PWA olarak yüklenebilir ve sonra internet olmadan çalışır.
+
+## MP3’e dönüştürme
+
+Başka bir ses dosyası aç, bit hızını seç (320, 256, 192 veya 128 kbit/s), MP3 dosyasını indir veya hemen parçalara böl. Başlık, sanatçı, albüm ve kapak aktarılır, bölüm işaretleri aktarılmaz.
+
+- **Biçimler:** AAC içeren M4A/M4B, WAV, FLAC, OGG, Opus, WebM. Apple Lossless (ALAC), WMA, AIFF ve kopya korumalı dosyalar açılamaz.
+- **Kalite:** MP3 her zaman kayıplıdır. 320 kbit/s ile özgün dosyadan farkı genellikle duyulmaz. Daha yüksek bit hızı, düşük kaliteli bir dosyayı iyileştirmez.
+- **Tarayıcı:** WAV dışındaki dosyaların kodunu tarayıcı çözer (WebCodecs). Hangi biçimlerin açılabildiği tarayıcıya bağlıdır; en çok biçimi Chrome ve Edge destekler.
 
 ## Parçaları belirleme
 

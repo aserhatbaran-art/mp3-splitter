@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>MP3-Splitter</title>
-  <meta name="description" content="MP3-Dateien im Browser verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät." data-i18n-attr="content:description">
+  <meta name="description" content="Audio im Browser in MP3 umwandeln und MP3-Dateien verlustfrei in Teile schneiden. Die Datei bleibt auf deinem Gerät." data-i18n-attr="content:description">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#21252B" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
@@ -37,23 +37,59 @@
     <button type="button" class="quiet" id="update" data-i18n="update" hidden>Neue Version laden</button>
   </header>
 
-  <input type="file" id="file" accept=".mp3,audio/mpeg" class="visually-hidden" tabindex="-1" aria-hidden="true">
+  <input type="file" id="file" accept="audio/*,.mp3,.m4a,.m4b,.aac,.wav,.flac,.ogg,.oga,.opus,.weba" class="visually-hidden" tabindex="-1" aria-hidden="true">
 
   <main>
     <section id="start" class="start">
-      <h1 data-i18n="startTitle">MP3 in Teile schneiden</h1>
+      <h1 data-i18n="startTitle">In MP3 umwandeln, in Teile schneiden</h1>
       <button type="button" id="choose" class="drop">
         <canvas id="hero" aria-hidden="true"></canvas>
-        <span class="button-look" data-i18n="choose">MP3 auswählen</span>
+        <span class="button-look" data-i18n="choose">Audiodatei auswählen</span>
         <span class="drop-hint" data-i18n="dropHint">oder die Datei hierher ziehen</span>
       </button>
       <p id="start-status" class="status" role="status"></p>
-      <p class="promise" data-i18n="promise">Die Datei bleibt auf deinem Gerät. Die Teile behalten die volle Tonqualität, weil nichts neu kodiert wird.</p>
+      <p class="promise" data-i18n="promise">Die Datei bleibt auf deinem Gerät. MP3-Dateien schneidet die App ohne Qualitätsverlust. M4A, WAV, FLAC, OGG und Opus wandelt sie zuerst in MP3 um.</p>
+    </section>
+
+    <section id="convert" class="convert" hidden>
+      <div class="file">
+        <h1 id="convert-name" tabindex="-1"></h1>
+        <p id="convert-meta"></p>
+        <button type="button" class="quiet" id="convert-reopen" data-i18n="otherFile">Andere Datei</button>
+      </div>
+      <form id="convert-form" class="convert-form">
+        <h2 data-i18n="convertTitle">In MP3 umwandeln</h2>
+        <div class="field-row">
+          <label for="convert-bitrate" data-i18n="bitrate">Bitrate</label>
+          <select id="convert-bitrate" autocomplete="off">
+            <option value="320" data-i18n="bitrate320" selected>320 kbit/s (höchste Qualität)</option>
+            <option value="256" data-i18n="bitrate256">256 kbit/s</option>
+            <option value="192" data-i18n="bitrate192">192 kbit/s (kleinere Datei)</option>
+            <option value="128" data-i18n="bitrate128">128 kbit/s (für Sprache)</option>
+          </select>
+        </div>
+        <p id="convert-size" class="hint"></p>
+        <p class="hint" data-i18n="convertNote">MP3 lässt beim Umwandeln immer etwas weg. Bei 320 kbit/s ist in der Regel kein Unterschied zum Original zu hören.</p>
+        <div class="actions">
+          <button class="primary" id="convert-start" data-i18n="convertStart">Umwandeln</button>
+          <div id="convert-running" class="running" hidden>
+            <progress id="convert-progress" max="1" value="0" aria-label="Fortschritt" data-i18n-attr="aria-label:progress"></progress>
+            <span id="convert-percent" aria-hidden="true"></span>
+            <button type="button" id="convert-cancel" data-i18n="cancel">Abbrechen</button>
+          </div>
+          <div id="convert-result" class="actions" hidden>
+            <button type="button" class="primary" id="convert-download"><svg class="icon"><use href="#i-download"/></svg><span data-i18n="convertDownload">MP3 herunterladen</span></button>
+            <button type="button" id="convert-split"><svg class="icon"><use href="#i-cut"/></svg><span data-i18n="convertSplit">In Teile schneiden</span></button>
+          </div>
+        </div>
+        <p id="convert-status" class="status" role="status"></p>
+        <p class="hint"><a href="https://github.com/aserhatbaran-art/mp3-splitter/tree/main/vendor/mediabunny" target="_blank" rel="noopener" data-i18n="credits">Umwandlung mit Mediabunny und LAME: Lizenzen</a></p>
+      </form>
     </section>
 
     <section id="editor" class="editor" hidden>
       <div class="file">
-        <h1 id="file-name"></h1>
+        <h1 id="file-name" tabindex="-1"></h1>
         <p id="file-meta"></p>
         <button type="button" class="quiet" id="reopen" data-i18n="otherFile">Andere Datei</button>
       </div>
