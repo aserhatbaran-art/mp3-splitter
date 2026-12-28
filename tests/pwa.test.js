@@ -9,6 +9,11 @@ test('sw.js ist aktuell (sonst: npm run sw)', () => {
   assert.equal(currentServiceWorker(), expectedServiceWorker());
 });
 
+test('Manifest und HTML nennen denselben App-Namen', () => {
+  const { name } = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(read('index.html').match(/<title>(.+)<\/title>/)[1].replace('&amp;', '&'), name);
+});
+
 test('Manifest und HTML verweisen nur auf vorhandene Dateien', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   const links = [...read('index.html').matchAll(/(?:href|src)="(?!https:)([^"#]+)"/g)].map((m) => m[1]);

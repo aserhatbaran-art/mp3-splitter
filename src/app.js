@@ -16,6 +16,7 @@ import { Waveform } from './waveform.js';
 
 const $ = (id) => document.getElementById(id);
 const UNDO_LIMIT = 100;
+const APP_NAME = document.title;
 
 const state = {
   base: '',
@@ -119,7 +120,7 @@ const currentView = () => Object.keys(VIEWS).find((id) => !$(id).hidden);
 
 function showView(id, fileName) {
   for (const view of Object.keys(VIEWS)) $(view).hidden = view !== id;
-  document.title = `${fileName} – MP3-Splitter`;
+  document.title = `${fileName} – ${APP_NAME}`;
   say();
   // Sonst ginge der Tastaturfokus mit dem ausgeblendeten Knopf verloren.
   $(id).querySelector('h1').focus();

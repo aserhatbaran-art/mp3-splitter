@@ -1,4 +1,4 @@
-# MP3-Splitter
+# MP3 Split & Convert
 
 Zweck: PWA, die rein im Browser MP3-Dateien verlustfrei in Teile schneidet und andere Audiodateien in MP3 umwandelt. Oberfläche auf Deutsch und Türkisch. Kein Server, kein Build, keine npm-Installation; einziger fremder Code liegt fest in `vendor/`.
 
@@ -38,6 +38,7 @@ Zweck: PWA, die rein im Browser MP3-Dateien verlustfrei in Teile schneidet und a
 
 ## Achtung
 
+- Die App hieß früher „MP3-Splitter“. Repository, Adresse, Cache-Präfix in `sw.js` und Schlüssel in `i18n.js` heißen weiter `mp3-splitter`: Sonst verlieren Nutzer Installation, Lesezeichen und Spracheinstellung.
 - Der Block `<erzeugt>` in `sw.js` ist generiert. Ohne neuen Hash bekommen Nutzer kein Update; `tests/pwa.test.js` prüft das.
 - Die CSP in `index.html` erlaubt nur eigene Dateien: keine CDNs, Inline-Skripte oder Inline-Styles.
 - LAME (WebAssembly) läuft nur im Worker `mediabunny-mp3-encoder.worker.js`. Für ihn gilt die CSP der Seite nicht, deshalb braucht sie kein `wasm-unsafe-eval`.

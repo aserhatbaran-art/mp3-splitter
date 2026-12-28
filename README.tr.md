@@ -1,4 +1,4 @@
-# MP3-Splitter
+# MP3 Split & Convert
 
 [Deutsch](README.md) | Türkçe
 

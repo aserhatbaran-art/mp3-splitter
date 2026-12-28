@@ -1,6 +1,6 @@
 // Der Block zwischen den Markierungen wird von `npm run sw` erzeugt.
 // <erzeugt>
-const VERSION = 'f2a33c80ee44';
+const VERSION = '0f1a57d8372a';
 const ASSETS = [
   './',
   'index.html',
